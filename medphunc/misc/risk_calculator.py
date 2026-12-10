@@ -130,14 +130,14 @@ class Risk:
         return round(x, 1 - int(floor(log10(abs(x)))))
 
     def to_clipboard(self):
-        self.risk.applymap(float_formatter).T.to_clipboard()
+        self.risk.map(float_formatter).T.to_clipboard()
 
     def calculate_odds(self):
         odds = 1 / self.risk
         odds = odds.where(odds < 1e15, 1e15)
             
         odds.columns = odds.columns.str.title() + ' risk'
-        self.odds = odds.applymap(float_formatter)
+        self.odds = odds.map(float_formatter)
         return self.odds
 
     def calculate_cohort_odds(self):
@@ -634,7 +634,7 @@ def do_ct_expo_risk_calc():
     # female_dose_dic = load_dose_data('C:/Users/WilliamCh/Desktop/research risk assesment for RB/CT-Expo v2.5 rb ATLAS female.xls')
     df = summarise_risks(age_range, female_dose_dic, male_dose_dic)
     df = df / float(input('Use a dose multiplier of: '))
-    df.applymap(float_formatter).to_clipboard()
+    df.map(float_formatter).to_clipboard()
     return df
 
 
@@ -661,7 +661,7 @@ def single_patient_ct_expo_calc():
     patient_risk = risk(age_bracket, dose_data, dat)
     df = pd.DataFrame([patient_risk], index=['Risk'], columns=age_bracket)
 
-    df.applymap(float_formatter).to_clipboard()
+    df.map(float_formatter).to_clipboard()
 
     return df
 
@@ -678,8 +678,8 @@ def interactive_risk():
         output = do_ct_expo_risk_calc()
     else:
         raise ValueError('Goblins have prevented your input from being acceptable')
-    output.applymap(float_formatter).to_clipboard()
-    print(output.applymap(float_formatter))
+    output.map(float_formatter).to_clipboard()
+    print(output.map(float_formatter))
     print('Output added to clipboard - paste into excel or word')
     input('Press Enter to close')
 

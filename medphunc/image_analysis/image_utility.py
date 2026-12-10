@@ -220,6 +220,23 @@ def apply_cv_roi(im, r,color_index='first'):
     return im[i[0]:i[1], i[2]:i[3]].copy()
 
 
+def rescale_dicom_image(d):
+    
+    try:
+        slope = float(d.RescaleSlope)
+    except:
+        logging.info('No slope, returning slope 1')
+        slope = 1
+    try:
+        intercept = float(d.RescaleIntercept)
+    except:
+        logging.info('No intercept, assuming intercept = 0')
+        intercept = 0
+    
+    return d.pixel_array.astype(float)*float(slope) + float(intercept)
+   
+    
+
 def segment_to_rectangle(m, step_size=3):
     """Somewhat awful, moderately inefficient function for fitting a rectangle
     to the inside of a mask region. But it's the best we have.
@@ -301,20 +318,51 @@ def ctshow(im, ax=None):
         fig.show()
 
 
-def dcmshow(d, ax=None, window_override=None, image_number=None):
-    "Quick, dirty function for showing a dicom image based on the tagged window width and level"
+def dcmshow(d, ax=None, window_override=None, image_number=None, image_array_override=None):
+    """
+    Function for showing a dicom image based on the tagged window width and level.
+    
+
+    Parameters
+    ----------
+    d : pydicom.Dataset
+        The dicom object to be plotted.
+    ax : pyplot.Axis, optional
+        If you want to plot onto an existing axis, provide it here. The default is None.
+    window_override : tuple, optional
+        (Window level, window width) or a keyword (e.g. 'soft tissues' or 'brain'. Use the wrong keyword to get a list of the options. The default is None.
+    image_number : int, optional
+        If the dicom object has multiple frames, e.g. fluoro acquisition, select the preferred frame. The default is None.
+    image_array_override : numpy.Array, optional
+        If you want to plot this image, using the dicom information, you can. The default is None.
+
+    Returns
+    -------
+    TYPE
+        fig, ax if no ax provided, or just ax.
+
+    """
     try:
-        window = d.WindowWidth
+        window = (d.WindowWidth)
     except AttributeError:
         window=None
     try:
-        level = d.WindowCenter
+        level = int(d.WindowCenter)
     except AttributeError:
         level = None
+    
+    if image_array_override is not None:
+        im = image_array_override
+    else:
+        im = rescale_dicom_image(d)
+    if d.Modality == 'CT':
+        if im[im>im.min()].min() < -1050:
+            raise('bad air, rescale intercept inappropriate? Review.')
+    
     if window_override is not None:
-        tim = apply_window(d.pixel_array, window_override)
+        tim = apply_window(im, window_override)
     elif (window is not None) and (level is not None):
-        tim = apply_window(d.pixel_array, (window,level))
+        tim = apply_window(im, (window,level))
     else:
         tim = d.pixel_array
     
@@ -493,7 +541,7 @@ def apply_window(im, window_level=None,
         'stroke': (8, 32),
         'stroke wide': (40, 40),
         'temporal bones': (2800, 600),
-        'soft tissues': (400, 30),
+        'head soft tissues': (400, 30),
    # chest
         'lungs': (1500, -600),
         'mediastinum': (350, 50),
@@ -509,7 +557,10 @@ def apply_window(im, window_level=None,
         level = (im.max() + im.min())/2
         window = (im.max() - im.min())/2
     elif type(window_level) is str:
-        window_level = window_lookup[window_level]
+        try:
+            window_level = window_lookup[window_level]
+        except KeyError as e:
+            raise(str(e) + ' is not an allowed option. Allowed: '+', '.join(window_lookup.keys()))
         window = window_level[0]
         level = window_level[1]
     else:

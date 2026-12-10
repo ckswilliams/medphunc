@@ -38,6 +38,8 @@ def decompress_file_list(fns):
             decompress_file(fn)
         except (ValueError, FileNotFoundError, PermissionError) as e:
             logger.warning(e)
+        except pydicom.errors.InvalidDicomError as e:
+            logger.warning(e)
 
 
 def decompress_folder(base_dir):
