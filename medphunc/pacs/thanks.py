@@ -31,16 +31,22 @@ class Orthancs(pyorthanc.Orthanc):
         context = False
         if 'verify' in orthanc_info:
             context = ssl.create_default_context(cafile=orthanc_info['verify'])
+        else:
+            # Force Python to actually pull from the Windows Certificate Store 
+            # instead of falling back to Miniforge's cacert.pem
+            context = ssl.create_default_context()
+            try:
+                context.load_default_certs() # This tells OpenSSL to look at the OS
+            except AttributeError:
+                pass # Fallback safety for non-Windows platforms
+                
         if 'cert' in orthanc_info:
-            # Load the .crt and .key files
             if not context:
                 context = ssl.create_default_context()
             context.load_cert_chain(certfile=orthanc_info['cert'][0],
                                     keyfile=orthanc_info['cert'][1])
+                                    
         super().__init__(url, verify=context)
-
-    def set_orthanc_url(self, url):
-        self._orthanc_url = url
 
 
 orthanc_config = pi.NETWORK_INFO['orthanc']
